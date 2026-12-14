@@ -31,7 +31,7 @@ jobs:
             *) echo "this workflow publishes only tag refs (npm and MCP Registry); got ${GITHUB_REF}"; exit 1 ;;
           esac
       # actions/setup-node@v7.1.0 (запиннено по SHA)
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: 24
       - name: Require npm >= 11.5.1 for trusted publishing
