@@ -1015,10 +1015,12 @@ fn rps_is_off_for_empty_or_invalid_values() {
 
 #[test]
 fn rps_burst_allows_an_initial_burst() {
-    // rps=20 (50 мс) + burst=2: первые два запроса идут без паузы, дальше — с пейсингом.
+    // rps=1 (интервал 1 с) + burst=3: первые три запроса идут без паузы, четвёртый — с пейсингом.
+    // Порог «без паузы» намеренно щедрый (<500 мс при номинальных ~1 мс), чтобы тест не мигал
+    // на загруженных машинах; сломанный burst дал бы ~1 с уже на втором запросе.
     let script = (0..4).map(|_| Canned::json(r#"{"tasks":[]}"#)).collect();
     let server = MockServer::start(script);
-    let mut client = server.client(&[("WEEEK_RPS", "20"), ("WEEEK_RPS_BURST", "2")]);
+    let mut client = server.client(&[("WEEEK_RPS", "1"), ("WEEEK_RPS_BURST", "3")]);
 
     for _ in 0..4 {
         let call = client.call_tool("weeek_search_tasks", json!({}));
@@ -1027,18 +1029,18 @@ fn rps_burst_allows_an_initial_burst() {
 
     let times = server.request_times();
     assert_eq!(times.len(), 4);
-    let first_gap = times[1].duration_since(times[0]);
-    assert!(
-        first_gap < Duration::from_millis(100),
-        "the burst must not delay the second request: {first_gap:?}"
-    );
-    for pair in times[1..].windows(2) {
+    for pair in times[..3].windows(2) {
         let gap = pair[1].duration_since(pair[0]);
         assert!(
-            gap >= Duration::from_millis(30),
-            "after the burst requests are paced at ~50 ms, got {gap:?}"
+            gap < Duration::from_millis(500),
+            "the burst must not delay the first three requests: {gap:?}"
         );
     }
+    let paced = times[3].duration_since(times[2]);
+    assert!(
+        paced >= Duration::from_millis(900),
+        "after the burst requests are paced at ~1 s, got {paced:?}"
+    );
 }
 
 #[test]
